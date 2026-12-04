@@ -38,16 +38,7 @@ the `dist` folder itself inside `public_html`; the document root must contain
 
 Set the Supabase Authentication **Site URL** to your Hostinger domain and add
 the domain to its redirect URL allowlist (also allow `http://localhost:5173`
-while developing). For Google or Facebook login, configure the provider callback
-in both Supabase and that provider's developer console.
-
-In Supabase Authentication > Sign In / Providers, enable Google and Facebook
-and save each provider's client ID and secret. Copy the callback URL shown by
-Supabase (usually `https://<project-ref>.supabase.co/auth/v1/callback`) into
-that provider's OAuth redirect URI settings. Google also needs the local and
-production website origins; Facebook needs the website domain and the same
-callback URL in its Valid OAuth Redirect URIs. These provider credentials must
-be entered in the dashboards, not in frontend code.
+while developing). Customer authentication uses email and password.
 
 ## Customer accounts and activity history
 
@@ -67,10 +58,13 @@ npx supabase db push
 ```
 
 Customer, driver, and admin signup, login, and explicit logout events are recorded in
-`public.customer_auth_activity`. Project owners can review the records in the
-Supabase Table Editor; row-level security prevents customers from reading
-another user's activity. Passwords are never stored in this table. A browser
-closing or an expired session is not an explicit logout event.
+`public.customer_auth_activity`. The admin portal at `/admin` shows each
+customer activity timestamp, account creation time, login/logout totals, and
+the number of bookings linked to that account. Bookings submitted after the
+updated Edge Function is deployed are linked to the signed-in customer. The
+migration also links older bookings only where a phone number uniquely matches
+an account. Passwords are never stored in the activity table. A browser closing
+or an expired session is not an explicit logout event.
 
 ## Admin booking approvals
 
@@ -89,8 +83,8 @@ where email = 'your-admin-email@example.com';
 Replace the example email with the exact admin account email, verify that one
 user was updated, then sign in again so the role is refreshed. The admin page
 uses Supabase email/password authentication; it does not use a username/password
-embedded in the website. If an admin password has been shared in chat or source
-control, change it in Supabase before using the account.
+embedded in the website. Set or reset the admin password privately in Supabase.
+If a password has been shared in chat or source control, change it before use.
 
 Customers submit booking requests from the main booking form. The request is
 saved with `Pending confirmation`; the admin can review it in `/admin` and
@@ -172,8 +166,3 @@ npx supabase functions deploy booking-otp
 
 If MSG91 is not configured or its API rejects the request, the booking remains
 saved and the website tells the customer that the SMS could not be sent.
-
-
-
-
-

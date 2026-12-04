@@ -3,12 +3,21 @@ import { supabase } from "./supabase";
 import { recordAuthActivity } from "./authActivity";
 import "./DriverPortal.css";
 
+function formatActivityTimestamp(value) {
+  return value ? new Date(value).toLocaleString() : "Not recorded";
+}
+
 export default function DriverPortal({ admin = false }) {
   const [user, setUser] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [bookings, setBookings] = useState([]);
+  const [activeTab, setActiveTab] = useState("bookings");
+  const [customerActivities, setCustomerActivities] = useState([]);
+  const [activityOffset, setActivityOffset] = useState(0);
+  const [activityHasMore, setActivityHasMore] = useState(false);
+  const [activityLoading, setActivityLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -46,6 +55,39 @@ export default function DriverPortal({ admin = false }) {
     }
 
     setBookings(data.bookings || []);
+  }
+
+  async function loadCustomerActivity({ append = false } = {}) {
+    setActivityLoading(true);
+    setMessage("");
+    try {
+      const offset = append ? activityOffset : 0;
+      const { data, error } = await supabase.functions.invoke("booking-otp", {
+        body: { action: "list_customer_activity", offset },
+      });
+      if (error) {
+        let detail = error.message;
+        if (error.context instanceof Response) {
+          const responseBody = await error.context
+            .clone()
+            .json()
+            .catch(() => null);
+          detail = responseBody?.error || detail;
+        }
+        throw new Error(detail);
+      }
+
+      const nextActivities = data.activities || [];
+      setCustomerActivities((current) =>
+        append ? [...current, ...nextActivities] : nextActivities,
+      );
+      setActivityOffset(data.nextOffset || 0);
+      setActivityHasMore(data.hasMore === true);
+    } catch (error) {
+      setMessage(`Customer activity load failed: ${error.message}`);
+    } finally {
+      setActivityLoading(false);
+    }
   }
 
   async function handleLogin(event) {
@@ -185,6 +227,8 @@ export default function DriverPortal({ admin = false }) {
 
       setUser(null);
       setBookings([]);
+      setCustomerActivities([]);
+      setActivityOffset(0);
       setMessage(activityWarning);
     } catch (error) {
       setMessage(error.message || "Unable to log out.");
@@ -251,7 +295,11 @@ export default function DriverPortal({ admin = false }) {
             type="button"
             onClick={() => {
               setMessage("");
-              loadBookings();
+              if (admin && activeTab === "activity") {
+                loadCustomerActivity();
+              } else {
+                loadBookings();
+              }
             }}
             disabled={busy}
           >
@@ -260,8 +308,72 @@ export default function DriverPortal({ admin = false }) {
           <button type="button" onClick={handleLogout}>Logout</button>
         </div>
       </header>
+      {admin && (
+        <nav className="driver-portal-tabs" aria-label="Admin sections">
+          <button
+            type="button"
+            aria-pressed={activeTab === "bookings"}
+            onClick={() => setActiveTab("bookings")}
+          >
+            Bookings
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeTab === "activity"}
+            onClick={() => {
+              setActiveTab("activity");
+              loadCustomerActivity();
+            }}
+          >
+            Customer accounts & activity
+          </button>
+        </nav>
+      )}
       {message && <p className="driver-message" role="status">{message}</p>}
-      {bookings.length === 0 ? (
+      {admin && activeTab === "activity" ? (
+        activityLoading && customerActivities.length === 0 ? (
+          <section className="driver-card">
+            <p>Loading customer activity...</p>
+          </section>
+        ) : customerActivities.length === 0 ? (
+          <section className="driver-card">
+            <p>No customer activity has been recorded yet.</p>
+          </section>
+        ) : (
+          <>
+            <div className="driver-booking-list">
+              {customerActivities.map((activity) => (
+                <article className="driver-card" key={activity.id}>
+                  <h2>{activity.full_name || "Customer account"}</h2>
+                  <p>Email: {activity.email || "Not recorded"}</p>
+                  <p>Phone: {activity.phone || "Not recorded"}</p>
+                  <p>
+                    Account created:{" "}
+                    {formatActivityTimestamp(activity.account_created_at)}
+                  </p>
+                  <p>
+                    Activity: <strong>{activity.event_type}</strong> —{" "}
+                    {formatActivityTimestamp(activity.occurred_at)}
+                  </p>
+                  <p>
+                    Sign-ins: {activity.login_count} · Logouts:{" "}
+                    {activity.logout_count} · Bookings: {activity.booking_count}
+                  </p>
+                </article>
+              ))}
+            </div>
+            {activityHasMore && (
+              <button
+                type="button"
+                onClick={() => loadCustomerActivity({ append: true })}
+                disabled={activityLoading}
+              >
+                {activityLoading ? "Loading..." : "Load more activity"}
+              </button>
+            )}
+          </>
+        )
+      ) : bookings.length === 0 ? (
         <section className="driver-card">
           <p>Bookings edhuvum illa.</p>
         </section>
@@ -291,6 +403,7 @@ export default function DriverPortal({ admin = false }) {
               <article className="driver-card" key={booking.id}>
                 <h2>Booking #{booking.id}</h2>
                 <p>Customer: {booking.customer_name}</p>
+                <p>Email: {booking.customer_email || "Not linked"}</p>
                 <p>Phone: {booking.customer_phone}</p>
                 <p>Pickup: {booking.pickup_location}</p>
                 <p>Drop: {booking.drop_location}</p>

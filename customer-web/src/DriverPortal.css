@@ -18,6 +18,17 @@
   margin-bottom: 24px;
 }
 
+.driver-portal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.driver-portal-tabs button[aria-pressed="true"] {
+  background: #22c55e;
+}
+
 .driver-header p {
   color: #aab7c8;
 }

@@ -257,9 +257,9 @@ const sendBookingWhatsAppNotification = async ({
   }
 };
 
-const getAuthenticatedRole = async (request: Request) => {
+const getAuthenticatedUser = async (request: Request) => {
   const authorization = request.headers.get("Authorization");
-  if (!authorization) throw new Error("Staff login required.");
+  if (!authorization) throw new Error("Login required.");
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -272,8 +272,13 @@ const getAuthenticatedRole = async (request: Request) => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
   const { data, error } = await userClient.auth.getUser();
-  if (error || !data.user) throw new Error("Staff login required.");
-  return data.user.app_metadata?.role;
+  if (error || !data.user) throw new Error("Login required.");
+  return data.user;
+};
+
+const getAuthenticatedRole = async (request: Request) => {
+  const user = await getAuthenticatedUser(request);
+  return user.app_metadata?.role;
 };
 
 const requireStaff = async (request: Request) => {
@@ -315,6 +320,13 @@ Deno.serve(async (request) => {
 
   try {
     if (payload.action === "create_booking") {
+      let customerUser: { id: string; email?: string };
+      try {
+        customerUser = await getAuthenticatedUser(request);
+      } catch (error) {
+        return jsonResponse({ error: errorMessage(error) }, 401);
+      }
+
       const customerName =
         typeof payload.customerName === "string" ? payload.customerName.trim() : "";
       const pickupLocation =
@@ -425,6 +437,8 @@ Deno.serve(async (request) => {
       const { data: booking, error: insertError } = await admin
         .from("bookings")
         .insert({
+          customer_id: customerUser.id,
+          customer_email: customerUser.email ?? null,
           customer_name: customerName,
           customer_phone: customerPhone,
           pickup_location: pickupLocation,
@@ -608,6 +622,49 @@ Deno.serve(async (request) => {
       return jsonResponse({ confirmed: true });
     }
 
+    if (payload.action === "list_customer_activity") {
+      try {
+        await requireAdmin(request);
+      } catch (error) {
+        return jsonResponse({ error: errorMessage(error) }, 403);
+      }
+
+      const offset = payload.offset ?? 0;
+      if (
+        typeof offset !== "number" ||
+        !Number.isInteger(offset) ||
+        offset < 0
+      ) {
+        return jsonResponse({ error: "Valid activity offset required." }, 400);
+      }
+
+      const pageSize = 100;
+      const { data, error } = await admin
+        .from("admin_customer_activity")
+        .select(
+          "id, user_id, event_type, email, full_name, phone, occurred_at, account_created_at, login_count, logout_count, booking_count",
+        )
+        .order("occurred_at", { ascending: false })
+        .range(offset, offset + pageSize - 1);
+      if (error) {
+        console.error("Customer activity list failed", error.message);
+        return jsonResponse(
+          {
+            error:
+              "Customer activity could not be loaded. Apply the latest Supabase database migrations.",
+          },
+          503,
+        );
+      }
+
+      const activities = data ?? [];
+      return jsonResponse({
+        activities,
+        nextOffset: offset + activities.length,
+        hasMore: activities.length === pageSize,
+      });
+    }
+
     if (
       payload.action === "list_bookings" ||
       payload.action === "mark_contacted" ||
@@ -625,7 +682,7 @@ Deno.serve(async (request) => {
       const { data, error } = await admin
         .from("bookings")
         .select(
-          "id, customer_name, customer_phone, pickup_location, pickup_latitude, pickup_longitude, drop_location, drop_latitude, drop_longitude, travel_date, travel_time, trip_type, rental_hours, car, status",
+          "id, customer_id, customer_email, customer_name, customer_phone, pickup_location, pickup_latitude, pickup_longitude, drop_location, drop_latitude, drop_longitude, travel_date, travel_time, trip_type, rental_hours, car, status",
         )
         .order("id", { ascending: false });
       if (error) {

@@ -2466,61 +2466,6 @@ section[id] {
   cursor: pointer;
 }
 
-.auth-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 18px 0 8px;
-  color: var(--gray);
-  font-size: 13px;
-  text-transform: uppercase;
-}
-
-.auth-divider::before,
-.auth-divider::after {
-  height: 1px;
-  flex: 1;
-  background: var(--border);
-  content: "";
-}
-
-.auth-social-actions {
-  display: grid;
-  gap: 10px;
-}
-
-.auth-card .auth-social-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin: 0;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: #fff;
-  color: #202124;
-}
-
-.auth-card .auth-social-button.facebook {
-  border-color: #1877f2;
-  background: #1877f2;
-  color: #fff;
-}
-
-.google-mark {
-  display: block;
-  width: 20px;
-  height: 20px;
-  flex: 0 0 auto;
-}
-
-.facebook-mark {
-  display: block;
-  width: 20px;
-  height: 20px;
-  flex: 0 0 auto;
-  fill: currentColor;
-}
-
 .auth-activity-alert {
   position: fixed;
   z-index: 1200;
