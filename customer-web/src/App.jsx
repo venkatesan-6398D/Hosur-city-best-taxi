@@ -188,8 +188,11 @@ function App() {
   const [authName, setAuthName] = useState("");
   const [authPhone, setAuthPhone] = useState("");
   const [authPassword, setAuthPassword] = useState("");
+  const [authPasswordVisible, setAuthPasswordVisible] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
+  const [emailConfirmationPending, setEmailConfirmationPending] =
+    useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -216,6 +219,7 @@ function App() {
           email: authEmail.trim(),
           password: authPassword,
           options: {
+            emailRedirectTo: window.location.origin,
             data: {
               full_name: authName.trim(),
               phone: authPhone.trim(),
@@ -228,10 +232,14 @@ function App() {
         if (data.session) {
           setLoggedIn(true);
           setAuthOpen(false);
+          setEmailConfirmationPending(false);
           setAuthMessage("Account created successfully!");
         } else {
+          setAuthMode("login");
+          setAuthPassword("");
+          setEmailConfirmationPending(true);
           setAuthMessage(
-            "Account created! Please confirm your email, then login.",
+            "Account created. Confirm your email before logging in. Check your inbox and spam folder, or resend the confirmation email below.",
           );
         }
       } else {
@@ -244,10 +252,55 @@ function App() {
 
         setLoggedIn(true);
         setAuthOpen(false);
+        setEmailConfirmationPending(false);
         setAuthMessage("Login successful!");
       }
     } catch (error) {
       setAuthMessage(error.message || "Something went wrong.");
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  async function handleOAuthLogin(provider) {
+    setAuthMessage("");
+    setAuthLoading(true);
+
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: window.location.origin,
+          ...(provider === "google"
+            ? { queryParams: { prompt: "select_account" } }
+            : {}),
+        },
+      });
+
+      if (error) throw error;
+    } catch (error) {
+      setAuthMessage(error.message || "Unable to continue with this provider.");
+      setAuthLoading(false);
+    }
+  }
+
+  async function handleResendConfirmation() {
+    setAuthMessage("");
+    setAuthLoading(true);
+
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: authEmail.trim(),
+        options: { emailRedirectTo: window.location.origin },
+      });
+
+      if (error) throw error;
+      setAuthMessage(
+        "Confirmation email sent. Check your inbox and spam folder.",
+      );
+    } catch (error) {
+      setAuthMessage(error.message || "Unable to resend the confirmation email.");
     } finally {
       setAuthLoading(false);
     }
@@ -747,6 +800,11 @@ function App() {
             <img
               src="/hosur-city-best-taxi-sticker.png"
               alt="Hosur City Best Taxi"
+              onError={(event) => {
+                if (!event.currentTarget.src.endsWith("/taxi-logo.png")) {
+                  event.currentTarget.src = "/taxi-logo.png";
+                }
+              }}
             />
           </a>
 
@@ -976,18 +1034,33 @@ function App() {
                 required
               />
               <label htmlFor="auth-password">Password</label>
-              <input
-                id="auth-password"
-                type="password"
-                value={authPassword}
-                onChange={(e) => setAuthPassword(e.target.value)}
-                placeholder="At least 6 characters"
-                autoComplete={
-                  authMode === "login" ? "current-password" : "new-password"
-                }
-                minLength={6}
-                required
-              />
+              <div className="password-field">
+                <input
+                  id="auth-password"
+                  type={authPasswordVisible ? "text" : "password"}
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                  autoComplete={
+                    authMode === "login" ? "current-password" : "new-password"
+                  }
+                  minLength={6}
+                  required
+                />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  aria-label={
+                    authPasswordVisible ? "Hide password" : "Show password"
+                  }
+                  aria-pressed={authPasswordVisible}
+                  onClick={() =>
+                    setAuthPasswordVisible((visible) => !visible)
+                  }
+                >
+                  {authPasswordVisible ? "Hide" : "Show"}
+                </button>
+              </div>
               <button type="submit" disabled={authLoading}>
                 {authLoading
                   ? "Please wait..."
@@ -997,7 +1070,66 @@ function App() {
               </button>
             </form>
 
+            <div className="auth-divider"><span>or continue with</span></div>
+            <div className="auth-social-actions">
+              <button
+                type="button"
+                className="auth-social-button"
+                onClick={() => handleOAuthLogin("google")}
+                disabled={authLoading}
+              >
+                <svg
+                  className="google-mark"
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    fill="#4285F4"
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.84 14.1c-.22-.66-.35-1.37-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.62z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 5.27c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.99 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                  />
+                </svg>
+                Continue with Google
+              </button>
+              <button
+                type="button"
+                className="auth-social-button facebook"
+                onClick={() => handleOAuthLogin("facebook")}
+                disabled={authLoading}
+              >
+                <svg
+                  className="facebook-mark"
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                >
+                  <path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073c0 6.019 4.388 11.014 10.125 11.854v-8.385H7.078v-3.469h3.047V9.429c0-3.017 1.792-4.686 4.533-4.686 1.312 0 2.686.236 2.686.236v2.976h-1.513c-1.491 0-1.956.931-1.956 1.887v2.263h3.328l-.532 3.469h-2.796v8.385C19.612 23.087 24 18.092 24 12.073z" />
+                </svg>
+                Continue with Facebook
+              </button>
+            </div>
+
             {authMessage && <p role="status">{authMessage}</p>}
+            {emailConfirmationPending && (
+              <button
+                type="button"
+                className="auth-resend-button"
+                onClick={handleResendConfirmation}
+                disabled={authLoading}
+              >
+                {authLoading ? "Please wait..." : "Resend confirmation email"}
+              </button>
+            )}
 
             <button
               type="button"

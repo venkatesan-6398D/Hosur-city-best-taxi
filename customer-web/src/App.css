@@ -2432,6 +2432,26 @@ section[id] {
   color: var(--white);
 }
 
+.password-field {
+  position: relative;
+}
+
+.password-field input {
+  padding-right: 72px;
+}
+
+.auth-card .password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  width: auto;
+  margin: 0;
+  padding: 6px 8px;
+  transform: translateY(-50%);
+  background: transparent;
+  color: var(--yellow);
+}
+
 .auth-card button {
   margin-top: 10px;
   padding: 13px;
@@ -2441,6 +2461,70 @@ section[id] {
   color: #0b0b0b;
   font-weight: bold;
   cursor: pointer;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 8px;
+  color: var(--gray);
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  height: 1px;
+  flex: 1;
+  background: var(--border);
+  content: "";
+}
+
+.auth-social-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.auth-card .auth-social-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #fff;
+  color: #202124;
+}
+
+.auth-card .auth-social-button.facebook {
+  border-color: #1877f2;
+  background: #1877f2;
+  color: #fff;
+}
+
+.google-mark {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+}
+
+.facebook-mark {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  fill: currentColor;
+}
+
+.auth-card .auth-resend-button {
+  margin-top: 0;
+  padding: 8px 0;
+  background: transparent;
+  color: var(--yellow);
+  text-align: left;
+  text-decoration: underline;
 }
 
 .auth-card button:disabled {
