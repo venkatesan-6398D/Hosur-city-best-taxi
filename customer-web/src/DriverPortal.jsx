@@ -3,7 +3,7 @@ import { supabase } from "./supabase";
 import { recordAuthActivity } from "./authActivity";
 import "./DriverPortal.css";
 
-export default function DriverPortal() {
+export default function DriverPortal({ admin = false }) {
   const [user, setUser] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [email, setEmail] = useState("");
@@ -22,7 +22,9 @@ export default function DriverPortal() {
       const { data, error } = await supabase.auth.getUser();
       if (error && error.name !== "AuthSessionMissingError") {
         setMessage(error.message);
-      } else if (data.user?.app_metadata?.role === "driver") {
+      } else if (
+        data.user?.app_metadata?.role === (admin ? "admin" : "driver")
+      ) {
         setUser(data.user);
         await loadBookings();
       }
@@ -31,7 +33,7 @@ export default function DriverPortal() {
 
     checkDriverSession();
     return () => robotsMeta.remove();
-  }, []);
+  }, [admin]);
 
   async function loadBookings() {
     const { data, error } = await supabase.functions.invoke("booking-otp", {
@@ -57,26 +59,24 @@ export default function DriverPortal() {
         password,
       });
       if (error) throw error;
-      if (data.user?.app_metadata?.role !== "driver") {
+      if (data.user?.app_metadata?.role !== (admin ? "admin" : "driver")) {
         await supabase.auth.signOut();
-        throw new Error("Indha account driver account illa.");
+        throw new Error(
+          admin
+            ? "This account does not have admin access."
+            : "Indha account driver account illa.",
+        );
       }
+      let activityWarning = "";
       try {
         await recordAuthActivity(data.user, "login");
       } catch (activityError) {
-        const { error: signOutError } = await supabase.auth.signOut();
-        if (signOutError) {
-          console.error(
-            "Unable to sign out after failed driver audit:",
-            signOutError,
-          );
-        }
-        throw new Error(
-          `Driver login activity could not be saved: ${activityError.message}`,
-        );
+        console.error("Unable to record staff login:", activityError);
+        activityWarning = `Login succeeded, but activity could not be saved: ${activityError.message}`;
       }
       setUser(data.user);
       await loadBookings();
+      if (activityWarning) setMessage(activityWarning);
     } catch (error) {
       setMessage(error.message || "Driver login failed.");
     } finally {
@@ -96,6 +96,26 @@ export default function DriverPortal() {
       await loadBookings();
     } catch (error) {
       setMessage(`Booking update failed: ${error.message}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleConfirmBooking(bookingId) {
+    if (!window.confirm(`Confirm booking #${bookingId}?`)) return;
+
+    setMessage("");
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("booking-otp", {
+        body: { action: "confirm_booking", bookingId },
+      });
+      if (error) throw error;
+      if (!data?.confirmed) throw new Error("Booking could not be confirmed.");
+      setMessage(`Booking #${bookingId} confirmed.`);
+      await loadBookings();
+    } catch (error) {
+      setMessage(`Booking confirmation failed: ${error.message}`);
     } finally {
       setBusy(false);
     }
@@ -146,16 +166,26 @@ export default function DriverPortal() {
   }
 
   async function handleLogout() {
+    let activityWarning = "";
     try {
       const { data, error: userError } = await supabase.auth.getUser();
-      if (userError) throw userError;
-      if (data.user) await recordAuthActivity(data.user, "logout");
+      if (userError) {
+        activityWarning = `Logout activity could not be saved: ${userError.message}`;
+      } else if (data.user) {
+        try {
+          await recordAuthActivity(data.user, "logout");
+        } catch (activityError) {
+          console.error("Unable to record staff logout:", activityError);
+          activityWarning = `Logged out, but activity could not be saved: ${activityError.message}`;
+        }
+      }
 
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
 
       setUser(null);
       setBookings([]);
+      setMessage(activityWarning);
     } catch (error) {
       setMessage(error.message || "Unable to log out.");
     }
@@ -169,21 +199,29 @@ export default function DriverPortal() {
     return (
       <main className="driver-portal">
         <section className="driver-card">
-          <h1>Driver Login</h1>
-          <p>Customer booking details paakka driver account-la login pannunga.</p>
+          <h1>{admin ? "Admin Login" : "Driver Login"}</h1>
+          <p>
+            {admin
+              ? "Sign in with the admin email registered in Supabase."
+              : "Customer booking details paakka driver account-la login pannunga."}
+          </p>
           <form className="driver-login-form" onSubmit={handleLogin}>
-            <label htmlFor="driver-email">Email</label>
+            <label htmlFor={admin ? "admin-email" : "driver-email"}>
+              {admin ? "Admin email" : "Email"}
+            </label>
             <input
-              id="driver-email"
+              id={admin ? "admin-email" : "driver-email"}
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               autoComplete="username"
               required
             />
-            <label htmlFor="driver-password">Password</label>
+            <label htmlFor={admin ? "admin-password" : "driver-password"}>
+              Password
+            </label>
             <input
-              id="driver-password"
+              id={admin ? "admin-password" : "driver-password"}
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
@@ -206,7 +244,7 @@ export default function DriverPortal() {
       <header className="driver-header">
         <div>
           <p>Hosur City Best Taxi</p>
-          <h1>Customer bookings</h1>
+          <h1>{admin ? "Booking approvals" : "Customer bookings"}</h1>
         </div>
         <div className="driver-header-actions">
           <button
@@ -257,6 +295,13 @@ export default function DriverPortal() {
                 <p>Pickup: {booking.pickup_location}</p>
                 <p>Drop: {booking.drop_location}</p>
                 <p>Date/time: {booking.travel_date} {booking.travel_time}</p>
+                <p>
+                  Trip: {booking.trip_type || "Local Taxi"}
+                  {booking.rental_hours
+                    ? ` (${booking.rental_hours} hours)`
+                    : ""}
+                </p>
+                <p>Car: {booking.car}</p>
                 <p>Status: <strong>{booking.status}</strong></p>
                 <p>
                   <a href={`tel:${booking.customer_phone}`}>
@@ -274,15 +319,29 @@ export default function DriverPortal() {
                 </p>
                 {!["Cancelled", "Completed"].includes(booking.status) && (
                   <div className="driver-booking-actions">
-                    {booking.status === "Pending confirmation" && (
-                      <button
-                        type="button"
-                        onClick={() => handleMarkContacted(booking.id)}
-                        disabled={busy}
-                      >
-                        Mark customer contacted
-                      </button>
-                    )}
+                    {admin &&
+                      ["Pending confirmation", "Driver contacted"].includes(
+                        booking.status,
+                      ) && (
+                        <button
+                          type="button"
+                          className="driver-complete-button"
+                          onClick={() => handleConfirmBooking(booking.id)}
+                          disabled={busy}
+                        >
+                          Confirm booking
+                        </button>
+                      )}
+                    {!admin &&
+                      booking.status === "Pending confirmation" && (
+                        <button
+                          type="button"
+                          onClick={() => handleMarkContacted(booking.id)}
+                          disabled={busy}
+                        >
+                          Mark customer contacted
+                        </button>
+                      )}
                     <a
                       className="driver-directions"
                       href={directions.toString()}
@@ -291,7 +350,9 @@ export default function DriverPortal() {
                     >
                       Show route to drop in Google Maps
                     </a>
-                    {booking.status === "Customer confirmed" && (
+                    {["Confirmed", "Customer confirmed"].includes(
+                      booking.status,
+                    ) && (
                       <button
                         type="button"
                         className="driver-complete-button"

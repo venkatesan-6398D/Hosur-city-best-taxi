@@ -257,9 +257,9 @@ const sendBookingWhatsAppNotification = async ({
   }
 };
 
-const requireDriver = async (request: Request) => {
+const getAuthenticatedRole = async (request: Request) => {
   const authorization = request.headers.get("Authorization");
-  if (!authorization) throw new Error("Driver login required.");
+  if (!authorization) throw new Error("Staff login required.");
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -272,8 +272,20 @@ const requireDriver = async (request: Request) => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
   const { data, error } = await userClient.auth.getUser();
-  if (error || data.user?.app_metadata?.role !== "driver") {
-    throw new Error("Driver access required.");
+  if (error || !data.user) throw new Error("Staff login required.");
+  return data.user.app_metadata?.role;
+};
+
+const requireStaff = async (request: Request) => {
+  const role = await getAuthenticatedRole(request);
+  if (role !== "driver" && role !== "admin") {
+    throw new Error("Staff access required.");
+  }
+};
+
+const requireAdmin = async (request: Request) => {
+  if ((await getAuthenticatedRole(request)) !== "admin") {
+    throw new Error("Admin access required.");
   }
 };
 
@@ -483,7 +495,6 @@ Deno.serve(async (request) => {
 
     if (
       payload.action === "get_booking" ||
-      payload.action === "confirm_booking" ||
       payload.action === "cancel_booking"
     ) {
       const bookingId = payload.bookingId;
@@ -533,15 +544,16 @@ Deno.serve(async (request) => {
         return jsonResponse({ error: "Booking not found." }, 404);
       }
 
-      const isConfirming = payload.action === "confirm_booking";
-      const nextStatus = isConfirming ? "Customer confirmed" : "Cancelled";
-      const eligibleStatuses = isConfirming
-        ? ["Pending confirmation", "Driver contacted"]
-        : ["Pending confirmation", "Driver contacted", "Customer confirmed"];
+      const eligibleStatuses = [
+        "Pending confirmation",
+        "Driver contacted",
+        "Confirmed",
+        "Customer confirmed",
+      ];
 
       const { data: updatedBooking, error: updateError } = await admin
         .from("bookings")
-        .update({ status: nextStatus })
+        .update({ status: "Cancelled" })
         .eq("id", bookingId)
         .eq("customer_phone", customerPhone)
         .in("status", eligibleStatuses)
@@ -549,22 +561,51 @@ Deno.serve(async (request) => {
         .maybeSingle();
       if (updateError) {
         console.error("Booking status update failed", updateError.message);
-        return jsonResponse(
-          { error: `Booking could not be ${isConfirming ? "confirmed" : "cancelled"}.` },
-          500,
-        );
+        return jsonResponse({ error: "Booking could not be cancelled." }, 500);
       }
       if (!updatedBooking) {
         return jsonResponse(
           {
-            error: `This booking is already updated or can no longer be ${isConfirming ? "confirmed" : "cancelled"}.`,
+            error: "This booking is already updated or can no longer be cancelled.",
           },
           409,
         );
       }
-      return jsonResponse(
-        isConfirming ? { confirmed: true } : { cancelled: true },
-      );
+      return jsonResponse({ cancelled: true });
+    }
+
+    if (payload.action === "confirm_booking") {
+      try {
+        await requireAdmin(request);
+      } catch (error) {
+        return jsonResponse({ error: errorMessage(error) }, 403);
+      }
+      const bookingId = payload.bookingId;
+      if (
+        (typeof bookingId !== "number" && typeof bookingId !== "string") ||
+        !/^\d+$/.test(String(bookingId))
+      ) {
+        return jsonResponse({ error: "Valid booking ID required." }, 400);
+      }
+
+      const { data: booking, error } = await admin
+        .from("bookings")
+        .update({ status: "Confirmed" })
+        .eq("id", bookingId)
+        .in("status", ["Pending confirmation", "Driver contacted"])
+        .select("id")
+        .maybeSingle();
+      if (error) {
+        console.error("Admin booking confirmation failed", error.message);
+        return jsonResponse({ error: "Booking could not be confirmed." }, 500);
+      }
+      if (!booking) {
+        return jsonResponse(
+          { error: "Booking is already updated or no longer pending." },
+          409,
+        );
+      }
+      return jsonResponse({ confirmed: true });
     }
 
     if (
@@ -574,7 +615,7 @@ Deno.serve(async (request) => {
       payload.action === "driver_cancel_booking"
     ) {
       try {
-        await requireDriver(request);
+        await requireStaff(request);
       } catch (error) {
         return jsonResponse({ error: errorMessage(error) }, 403);
       }
@@ -584,7 +625,7 @@ Deno.serve(async (request) => {
       const { data, error } = await admin
         .from("bookings")
         .select(
-          "id, customer_name, customer_phone, pickup_location, pickup_latitude, pickup_longitude, drop_location, drop_latitude, drop_longitude, travel_date, travel_time, car, status",
+          "id, customer_name, customer_phone, pickup_location, pickup_latitude, pickup_longitude, drop_location, drop_latitude, drop_longitude, travel_date, travel_time, trip_type, rental_hours, car, status",
         )
         .order("id", { ascending: false });
       if (error) {
@@ -636,7 +677,7 @@ Deno.serve(async (request) => {
         .from("bookings")
         .update({ status: "Completed" })
         .eq("id", bookingId)
-        .eq("status", "Customer confirmed")
+        .in("status", ["Confirmed", "Customer confirmed"])
         .select("id")
         .maybeSingle();
       if (error) {
@@ -668,6 +709,7 @@ Deno.serve(async (request) => {
         .in("status", [
           "Pending confirmation",
           "Driver contacted",
+          "Confirmed",
           "Customer confirmed",
         ])
         .select("id")

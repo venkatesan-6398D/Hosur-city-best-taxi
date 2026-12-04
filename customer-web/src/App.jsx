@@ -215,7 +215,7 @@ function App() {
       if (
         event === "SIGNED_IN" &&
         session?.user &&
-        window.location.pathname !== "/driver"
+        !["/driver", "/admin"].includes(window.location.pathname)
       ) {
         window.setTimeout(() => {
           recordAuthActivity(session.user, "login").catch((error) => {
@@ -322,12 +322,21 @@ function App() {
 
     try {
       const { data, error: userError } = await supabase.auth.getUser();
-      if (userError) throw userError;
-      if (data.user) await recordAuthActivity(data.user, "logout");
+      let activityWarning = "";
+      if (userError) {
+        activityWarning = `Logout activity could not be saved: ${userError.message}`;
+      } else if (data.user) {
+        try {
+          await recordAuthActivity(data.user, "logout");
+        } catch (activityError) {
+          console.error("Unable to record customer logout:", activityError);
+          activityWarning = `Logout activity could not be saved: ${activityError.message}`;
+        }
+      }
 
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
-      setAuthActivityError("");
+      setAuthActivityError(activityWarning);
     } catch (error) {
       const message = error.message || "Unable to log out.";
       setAuthMessage(message);
@@ -357,7 +366,6 @@ function App() {
   const [bookingPanelOpen, setBookingPanelOpen] = useState(false);
   const [bookingDetailsLoading, setBookingDetailsLoading] = useState(false);
   const [bookingCanceling, setBookingCanceling] = useState(false);
-  const [bookingConfirming, setBookingConfirming] = useState(false);
   const [bookingPanelMessage, setBookingPanelMessage] = useState("");
   const rideBooked = Boolean(
     activeBooking && !["Cancelled", "Completed"].includes(activeBooking.status),
@@ -701,59 +709,6 @@ function App() {
     }
   };
 
-  const handleConfirmBooking = async () => {
-    if (!activeBooking) return;
-
-    setBookingConfirming(true);
-    setBookingPanelMessage("");
-    try {
-      const { data, error } = await supabase.functions.invoke("booking-otp", {
-        body: {
-          action: "confirm_booking",
-          bookingId: activeBooking.id,
-          customerPhone: activeBooking.customerPhone,
-        },
-      });
-
-      if (error) {
-        let detail = error.message;
-        if (error.context instanceof Response) {
-          const responseBody = await error.context
-            .clone()
-            .json()
-            .catch(() => null);
-          detail = responseBody?.message || responseBody?.error || detail;
-        }
-        throw new Error(detail);
-      }
-      if (!data?.confirmed) {
-        throw new Error("The booking could not be confirmed.");
-      }
-
-      const confirmedBooking = {
-        ...activeBooking,
-        status: "Customer confirmed",
-      };
-      setActiveBooking(confirmedBooking);
-      try {
-        window.sessionStorage.setItem(
-          "hosurTaxiBooking",
-          JSON.stringify(confirmedBooking),
-        );
-      } catch (storageError) {
-        console.error(
-          "Unable to save the confirmed booking status:",
-          storageError,
-        );
-      }
-      setBookingPanelOpen(false);
-    } catch (error) {
-      setBookingPanelMessage(`Confirmation failed: ${error.message}`);
-    } finally {
-      setBookingConfirming(false);
-    }
-  };
-
   const handleBookingStatusClick = async () => {
     const openingPanel = !bookingPanelOpen;
     setBookingPanelOpen(openingPanel);
@@ -804,8 +759,8 @@ function App() {
     }
   };
 
-  if (window.location.pathname === "/driver") {
-    return <DriverPortal />;
+  if (["/driver", "/admin"].includes(window.location.pathname)) {
+    return <DriverPortal admin={window.location.pathname === "/admin"} />;
   }
 
   return (
@@ -962,14 +917,9 @@ function App() {
               {rideBooked && (
                 <div className="booking-actions">
                   {activeBooking.status === "Pending confirmation" && (
-                    <button
-                      type="button"
-                      className="booking-confirm-button"
-                      onClick={handleConfirmBooking}
-                      disabled={bookingConfirming || bookingCanceling}
-                    >
-                      {bookingConfirming ? "Confirming..." : "Confirm booking"}
-                    </button>
+                    <p className="booking-panel-message">
+                      Your request is waiting for our admin to confirm it.
+                    </p>
                   )}
                   <button
                     type="button"
