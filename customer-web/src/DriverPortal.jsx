@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { recordAuthActivity } from "./authActivity";
 import "./DriverPortal.css";
 
 export default function DriverPortal() {
@@ -59,6 +60,20 @@ export default function DriverPortal() {
       if (data.user?.app_metadata?.role !== "driver") {
         await supabase.auth.signOut();
         throw new Error("Indha account driver account illa.");
+      }
+      try {
+        await recordAuthActivity(data.user, "login");
+      } catch (activityError) {
+        const { error: signOutError } = await supabase.auth.signOut();
+        if (signOutError) {
+          console.error(
+            "Unable to sign out after failed driver audit:",
+            signOutError,
+          );
+        }
+        throw new Error(
+          `Driver login activity could not be saved: ${activityError.message}`,
+        );
       }
       setUser(data.user);
       await loadBookings();
@@ -131,13 +146,19 @@ export default function DriverPortal() {
   }
 
   async function handleLogout() {
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      setMessage(error.message);
-      return;
+    try {
+      const { data, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (data.user) await recordAuthActivity(data.user, "logout");
+
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+
+      setUser(null);
+      setBookings([]);
+    } catch (error) {
+      setMessage(error.message || "Unable to log out.");
     }
-    setUser(null);
-    setBookings([]);
   }
 
   if (checkingAuth) {

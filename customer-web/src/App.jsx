@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import "./App.css";
 import { supabase } from "./supabase";
+import { recordAuthActivity } from "./authActivity";
 import DriverPortal from "./DriverPortal";
 
 function getBookingWhatsAppUrl(booking) {
@@ -191,8 +192,7 @@ function App() {
   const [authPasswordVisible, setAuthPasswordVisible] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
-  const [emailConfirmationPending, setEmailConfirmationPending] =
-    useState(false);
+  const [authActivityError, setAuthActivityError] = useState("");
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -201,8 +201,23 @@ function App() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       setLoggedIn(Boolean(session));
+
+      if (
+        event === "SIGNED_IN" &&
+        session?.user &&
+        window.location.pathname !== "/driver"
+      ) {
+        window.setTimeout(() => {
+          recordAuthActivity(session.user, "login").catch((error) => {
+            console.error("Unable to record customer login:", error);
+            setAuthActivityError(
+              `Login succeeded, but activity could not be saved: ${error.message}`,
+            );
+          });
+        }, 0);
+      }
     });
 
     return () => subscription.unsubscribe();
@@ -219,7 +234,6 @@ function App() {
           email: authEmail.trim(),
           password: authPassword,
           options: {
-            emailRedirectTo: window.location.origin,
             data: {
               full_name: authName.trim(),
               phone: authPhone.trim(),
@@ -232,14 +246,12 @@ function App() {
         if (data.session) {
           setLoggedIn(true);
           setAuthOpen(false);
-          setEmailConfirmationPending(false);
-          setAuthMessage("Account created successfully!");
+          setAuthMessage("Account created and logged in successfully!");
         } else {
           setAuthMode("login");
           setAuthPassword("");
-          setEmailConfirmationPending(true);
           setAuthMessage(
-            "Account created. Confirm your email before logging in. Check your inbox and spam folder, or resend the confirmation email below.",
+            "Immediate signup is not enabled. Turn off email confirmations in Supabase Auth settings; if this email already has an account, use Login.",
           );
         }
       } else {
@@ -252,7 +264,6 @@ function App() {
 
         setLoggedIn(true);
         setAuthOpen(false);
-        setEmailConfirmationPending(false);
         setAuthMessage("Login successful!");
       }
     } catch (error) {
@@ -284,37 +295,23 @@ function App() {
     }
   }
 
-  async function handleResendConfirmation() {
-    setAuthMessage("");
-    setAuthLoading(true);
-
-    try {
-      const { error } = await supabase.auth.resend({
-        type: "signup",
-        email: authEmail.trim(),
-        options: { emailRedirectTo: window.location.origin },
-      });
-
-      if (error) throw error;
-      setAuthMessage(
-        "Confirmation email sent. Check your inbox and spam folder.",
-      );
-    } catch (error) {
-      setAuthMessage(error.message || "Unable to resend the confirmation email.");
-    } finally {
-      setAuthLoading(false);
-    }
-  }
-
   async function handleLogout() {
     setAuthMessage("");
+    setAuthActivityError("");
     setAuthLoading(true);
 
     try {
+      const { data, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (data.user) await recordAuthActivity(data.user, "logout");
+
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
+      setAuthActivityError("");
     } catch (error) {
-      setAuthMessage(error.message || "Unable to log out.");
+      const message = error.message || "Unable to log out.";
+      setAuthMessage(message);
+      setAuthActivityError(`Logout could not be completed: ${message}`);
     } finally {
       setAuthLoading(false);
     }
@@ -875,6 +872,11 @@ function App() {
           </nav>
         </div>
       </header>
+      {authActivityError && (
+        <p className="auth-activity-alert" role="alert">
+          {authActivityError}
+        </p>
+      )}
       {bookingPanelOpen && (
         <section className="booking-popover" id="booking-details">
           <div className="booking-popover-header">
@@ -1120,17 +1122,6 @@ function App() {
             </div>
 
             {authMessage && <p role="status">{authMessage}</p>}
-            {emailConfirmationPending && (
-              <button
-                type="button"
-                className="auth-resend-button"
-                onClick={handleResendConfirmation}
-                disabled={authLoading}
-              >
-                {authLoading ? "Please wait..." : "Resend confirmation email"}
-              </button>
-            )}
-
             <button
               type="button"
               onClick={() => {

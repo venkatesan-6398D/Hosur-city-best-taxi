@@ -15,6 +15,25 @@ the `dist` folder itself inside `public_html`; the document root must contain
 `index.html` directly. The `.htaccess` file also routes direct requests such as
 `/driver` back to the single-page app.
 
+## Customer accounts and activity history
+
+To let customers sign up and log in without email confirmation, turn off
+**Confirm email** for the Email provider in Supabase Authentication settings.
+The app cannot override this project-level setting. Existing unconfirmed
+accounts may need to be confirmed manually in the Supabase Users page.
+
+Apply the auth activity migration to the linked Supabase project:
+
+```powershell
+npx supabase db push
+```
+
+Customer and driver signup, login, and explicit logout events are recorded in
+`public.customer_auth_activity`. Project owners can review the records in the
+Supabase Table Editor; row-level security prevents customers from reading
+another user's activity. Passwords are never stored in this table. A browser
+closing or an expired session is not an explicit logout event.
+
 ## Booking confirmation SMS
 
 After a booking is saved, the `booking-otp` Edge Function sends the customer a
