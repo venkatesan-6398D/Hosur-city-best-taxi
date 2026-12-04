@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import "./App.css";
-import { supabase } from "./supabase";
+import { getEnabledOAuthProviders, supabase } from "./supabase";
 import { recordAuthActivity } from "./authActivity";
 import DriverPortal from "./DriverPortal";
 
@@ -19,12 +19,20 @@ function getBookingWhatsAppUrl(booking) {
     ...(booking.tripType === "Hourly Rental"
       ? [`Rental hours: ${booking.rentalHours}`]
       : []),
-    ...(booking.pickupMapUrl
-      ? [`Pickup map: ${booking.pickupMapUrl}`]
-      : []),
+    ...(booking.pickupMapUrl ? [`Pickup map: ${booking.pickupMapUrl}`] : []),
   ].join("\n");
 
   return `https://wa.me/918438001838?text=${encodeURIComponent(details)}`;
+}
+
+function getAuthErrorMessage(error, fallback) {
+  const message = error?.message;
+
+  if (typeof message === "string" && /failed to fetch/i.test(message)) {
+    return "Could not reach Supabase. Check your internet connection and VITE_SUPABASE_URL in customer-web/.env.local, then restart Vite.";
+  }
+
+  return message || fallback;
 }
 
 function getDefaultPickupSchedule() {
@@ -251,7 +259,7 @@ function App() {
           setAuthMode("login");
           setAuthPassword("");
           setAuthMessage(
-            "Immediate signup is not enabled. Turn off email confirmations in Supabase Auth settings; if this email already has an account, use Login.",
+            "If this is a new account, check your email for a confirmation link, then log in. If the account already exists, choose Login.",
           );
         }
       } else {
@@ -267,7 +275,7 @@ function App() {
         setAuthMessage("Login successful!");
       }
     } catch (error) {
-      setAuthMessage(error.message || "Something went wrong.");
+      setAuthMessage(getAuthErrorMessage(error, "Something went wrong."));
     } finally {
       setAuthLoading(false);
     }
@@ -278,6 +286,16 @@ function App() {
     setAuthLoading(true);
 
     try {
+      const enabledProviders = await getEnabledOAuthProviders();
+      if (!enabledProviders.includes(provider)) {
+        const providerName = provider === "google" ? "Google" : "Facebook";
+        setAuthMessage(
+          `${providerName} sign-in is not enabled in Supabase yet. Enable it under Authentication > Sign In / Providers and add its client credentials.`,
+        );
+        setAuthLoading(false);
+        return;
+      }
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
@@ -290,7 +308,9 @@ function App() {
 
       if (error) throw error;
     } catch (error) {
-      setAuthMessage(error.message || "Unable to continue with this provider.");
+      setAuthMessage(
+        getAuthErrorMessage(error, "Unable to continue with this provider."),
+      );
       setAuthLoading(false);
     }
   }

@@ -41,12 +41,21 @@ the domain to its redirect URL allowlist (also allow `http://localhost:5173`
 while developing). For Google or Facebook login, configure the provider callback
 in both Supabase and that provider's developer console.
 
+In Supabase Authentication > Sign In / Providers, enable Google and Facebook
+and save each provider's client ID and secret. Copy the callback URL shown by
+Supabase (usually `https://<project-ref>.supabase.co/auth/v1/callback`) into
+that provider's OAuth redirect URI settings. Google also needs the local and
+production website origins; Facebook needs the website domain and the same
+callback URL in its Valid OAuth Redirect URIs. These provider credentials must
+be entered in the dashboards, not in frontend code.
+
 ## Customer accounts and activity history
 
-To let customers sign up and log in without email confirmation, turn off
-**Confirm email** for the Email provider in Supabase Authentication settings.
-The app cannot override this project-level setting. Existing unconfirmed
-accounts may need to be confirmed manually in the Supabase Users page.
+Email/password signup follows the Supabase **Confirm email** setting. When it is
+enabled, customers must confirm the link sent to their inbox before logging in.
+To allow immediate login after signup, turn off **Confirm email** in Supabase
+Authentication settings. Existing unconfirmed accounts may need to be confirmed
+manually in the Supabase Users page.
 
 Apply the auth activity migration to the linked Supabase project:
 
