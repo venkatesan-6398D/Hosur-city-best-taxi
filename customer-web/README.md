@@ -57,9 +57,12 @@ To allow immediate login after signup, turn off **Confirm email** in Supabase
 Authentication settings. Existing unconfirmed accounts may need to be confirmed
 manually in the Supabase Users page.
 
-Apply the auth activity migration to the linked Supabase project:
+From `customer-web`, authenticate the Supabase CLI and link the existing
+project. The project reference is the first part of its Supabase URL:
 
 ```powershell
+npx supabase login
+npx supabase link --project-ref <project-ref>
 npx supabase db push
 ```
 
@@ -93,11 +96,10 @@ Customers submit booking requests from the main booking form. The request is
 saved with `Pending confirmation`; the admin can review it in `/admin` and
 confirm or cancel it. Drivers can review and contact customers in `/driver`.
 Only an authenticated Supabase user with `app_metadata.role = 'admin'` can
-confirm a booking. Apply the database migration and deploy the Edge Function
-after updating it:
+confirm a booking. After linking the project and applying database migrations,
+deploy the updated Edge Function:
 
 ```powershell
-npx supabase db push
 npx supabase functions deploy booking-otp
 ```
 
