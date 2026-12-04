@@ -1,16 +1,16 @@
 :root {
-  --navy: #0b0b0b;
-  --navy-2: #141414;
-  --card: #1c1c1c;
-  --card-2: #242424;
-  --yellow: #c8a96a;
-  --orange: #b89453;
-  --pink: #c8a96a;
-  --cyan: #c8a96a;
-  --white: #f7f1e3;
-  --gray: #b8b1a3;
+  --navy: #100e24;
+  --navy-2: #171532;
+  --card: #211e43;
+  --card-2: #2b2853;
+  --yellow: #ffd447;
+  --orange: #ff765e;
+  --pink: #ff63b6;
+  --cyan: #49e1d0;
+  --white: #fffaf0;
+  --gray: #c2c3d6;
   --green: #22c55e;
-  --border: rgba(200, 169, 106, 0.2);
+  --border: rgba(255, 212, 71, 0.22);
 }
 
 * {
@@ -24,7 +24,8 @@ html {
 }
 
 body {
-  font-family: "Times New Roman", Times, serif;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
   background: var(--navy);
   color: var(--white);
 }
@@ -49,8 +50,9 @@ select {
   min-height: 100vh;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 8% 18%, rgba(200, 169, 106, 0.055), transparent 28%),
-    radial-gradient(ellipse at 90% 38%, rgba(200, 169, 106, 0.035), transparent 30%),
+    radial-gradient(ellipse at 5% 8%, rgba(255, 99, 182, 0.14), transparent 26%),
+    radial-gradient(ellipse at 94% 28%, rgba(73, 225, 208, 0.12), transparent 30%),
+    radial-gradient(ellipse at 50% 70%, rgba(124, 92, 255, 0.09), transparent 34%),
     var(--navy);
 }
 
@@ -64,9 +66,10 @@ select {
   left: 0;
   width: 100%;
   z-index: 1000;
-  background: rgba(11, 11, 11, 0.96);
+  background: rgba(16, 14, 36, 0.88);
   backdrop-filter: blur(18px);
-  border-bottom: 1px solid rgba(200, 169, 106, 0.2);
+  border-bottom: 1px solid rgba(73, 225, 208, 0.25);
+  box-shadow: 0 12px 40px rgba(5, 4, 20, 0.34);
 }
 
 .nav-container {
@@ -2548,4 +2551,351 @@ section[id] {
 .app p {
   font-size: 17px;
   line-height: 1.7;
+}
+
+/* Bright, dimensional styling layered over the existing taxi content. */
+.price-hero {
+  padding-top: 118px;
+  background:
+    radial-gradient(circle at 8% 18%, rgba(255, 99, 182, 0.19), transparent 30%),
+    radial-gradient(circle at 92% 18%, rgba(73, 225, 208, 0.18), transparent 29%),
+    radial-gradient(circle at 50% 85%, rgba(124, 92, 255, 0.12), transparent 38%),
+    linear-gradient(145deg, #100e24, #19163c 58%, #100e24);
+}
+
+.price-hero::before {
+  position: absolute;
+  top: 150px;
+  right: -120px;
+  width: 310px;
+  height: 310px;
+  border: 1px solid rgba(73, 225, 208, 0.18);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 24px rgba(73, 225, 208, 0.035),
+    0 0 0 55px rgba(255, 99, 182, 0.025);
+  content: "";
+  pointer-events: none;
+}
+
+.price-container {
+  position: relative;
+  z-index: 1;
+}
+
+.price-heading .section-label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 212, 71, 0.38);
+  border-radius: 999px;
+  background: rgba(255, 212, 71, 0.1);
+  box-shadow: 0 0 28px rgba(255, 212, 71, 0.12);
+}
+
+.price-heading h1 {
+  font-weight: 900;
+  text-shadow: 0 12px 35px rgba(5, 4, 20, 0.42);
+}
+
+.price-heading h1 span {
+  background: linear-gradient(90deg, var(--yellow), var(--orange), var(--pink));
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.fare-table-wrap {
+  border-color: rgba(73, 225, 208, 0.3);
+  border-radius: 22px;
+  background: rgba(25, 22, 60, 0.84);
+  box-shadow:
+    0 32px 80px rgba(5, 4, 20, 0.42),
+    0 0 0 1px rgba(255, 255, 255, 0.035),
+    inset 0 1px rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(18px);
+}
+
+.fare-table thead tr:first-child th {
+  background: linear-gradient(130deg, #ffe16b, #ffae57);
+}
+
+.fare-table thead tr:nth-child(2) th {
+  background: rgba(73, 225, 208, 0.12);
+  color: var(--cyan);
+}
+
+.fare-table tbody tr:hover {
+  background: rgba(255, 99, 182, 0.09);
+}
+
+.price-footer .primary-btn,
+.nav-book-btn,
+.primary-btn,
+.booking-submit,
+.booking-login-gate button {
+  background: linear-gradient(135deg, #ffe16b 0%, #ffad57 55%, #ff805c 100%);
+  box-shadow:
+    0 5px 0 #a94c48,
+    0 14px 28px rgba(255, 118, 94, 0.22);
+  transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+}
+
+.price-footer .primary-btn:hover,
+.nav-book-btn:hover,
+.primary-btn:hover,
+.booking-submit:hover,
+.booking-login-gate button:hover {
+  transform: translateY(-3px);
+  filter: saturate(1.12);
+  box-shadow:
+    0 8px 0 #a94c48,
+    0 20px 36px rgba(255, 118, 94, 0.3);
+}
+
+.nav-links a {
+  color: #e3e1f4;
+}
+
+.nav-links a:hover,
+.section-heading h2 span,
+.why-content h2 span,
+.booking-intro h2 span,
+.about-content h2 span,
+.contact-container h2 span {
+  color: var(--cyan);
+}
+
+.nav-auth-btn {
+  border-color: rgba(73, 225, 208, 0.35);
+  background: rgba(73, 225, 208, 0.1);
+}
+
+.section-label,
+.small-label {
+  color: var(--cyan);
+}
+
+.quick-book {
+  background: linear-gradient(180deg, transparent, rgba(124, 92, 255, 0.07), transparent);
+}
+
+.quick-book-container {
+  border-color: rgba(255, 99, 182, 0.28);
+  background:
+    radial-gradient(circle at 96% 0, rgba(73, 225, 208, 0.17), transparent 38%),
+    linear-gradient(125deg, rgba(255, 99, 182, 0.13), rgba(124, 92, 255, 0.12), rgba(255, 255, 255, 0.025));
+  box-shadow: 0 22px 55px rgba(5, 4, 20, 0.25), inset 0 1px rgba(255, 255, 255, 0.09);
+}
+
+.service-card,
+.car-card,
+.why-card,
+.booking-form,
+.booking-login-gate {
+  transform-style: preserve-3d;
+  box-shadow: 0 18px 42px rgba(5, 4, 20, 0.28), inset 0 1px rgba(255, 255, 255, 0.07);
+}
+
+.service-card {
+  border-color: rgba(73, 225, 208, 0.18);
+  background:
+    radial-gradient(circle at 100% 0, rgba(73, 225, 208, 0.15), transparent 45%),
+    linear-gradient(145deg, rgba(43, 40, 83, 0.94), rgba(27, 24, 58, 0.9));
+}
+
+.service-card:hover {
+  transform: perspective(1000px) rotateX(2deg) rotateY(-1deg) translateY(-8px);
+  border-color: rgba(73, 225, 208, 0.52);
+  box-shadow: 0 30px 60px rgba(5, 4, 20, 0.4), 0 0 30px rgba(73, 225, 208, 0.08);
+}
+
+.featured-service {
+  border-color: rgba(255, 99, 182, 0.36);
+  background:
+    radial-gradient(circle at 100% 0, rgba(255, 99, 182, 0.19), transparent 48%),
+    linear-gradient(145deg, rgba(49, 37, 83, 0.96), rgba(27, 24, 58, 0.92));
+}
+
+.service-card a,
+.location-share-links a {
+  color: var(--cyan);
+}
+
+.fleet-section {
+  background:
+    radial-gradient(ellipse at 50% 52%, rgba(124, 92, 255, 0.08), transparent 54%),
+    transparent;
+}
+
+.car-card {
+  border-color: rgba(255, 212, 71, 0.19);
+  background: linear-gradient(155deg, #2b2853, #1a1739);
+}
+
+.car-card:hover {
+  transform: perspective(1000px) rotateX(2deg) rotateY(-1deg) translateY(-8px);
+  border-color: rgba(255, 99, 182, 0.52);
+  box-shadow: 0 28px 56px rgba(5, 4, 20, 0.42), 0 0 30px rgba(255, 99, 182, 0.1);
+}
+
+.car-tag {
+  background: linear-gradient(135deg, #ffe16b, #ffad57);
+  box-shadow: 0 8px 22px rgba(5, 4, 20, 0.28);
+}
+
+.car-book-btn,
+.current-location-button {
+  border-color: rgba(73, 225, 208, 0.42);
+  color: var(--cyan);
+}
+
+.why-section {
+  background:
+    radial-gradient(ellipse at 85% 50%, rgba(255, 99, 182, 0.1), transparent 36%),
+    linear-gradient(145deg, #171532, #100e24);
+}
+
+.why-card {
+  border: 1px solid rgba(73, 225, 208, 0.3);
+  box-shadow: 0 26px 65px rgba(5, 4, 20, 0.4), 0 0 42px rgba(73, 225, 208, 0.08);
+}
+
+.booking-section {
+  background:
+    radial-gradient(circle at 8% 25%, rgba(255, 99, 182, 0.1), transparent 34%),
+    radial-gradient(circle at 90% 80%, rgba(73, 225, 208, 0.1), transparent 34%),
+    linear-gradient(135deg, #171532, #100e24);
+}
+
+.booking-form,
+.booking-login-gate {
+  border-color: rgba(73, 225, 208, 0.24);
+  background:
+    radial-gradient(circle at 100% 0, rgba(124, 92, 255, 0.12), transparent 42%),
+    linear-gradient(145deg, rgba(43, 40, 83, 0.92), rgba(27, 24, 58, 0.88));
+  box-shadow: 0 26px 60px rgba(5, 4, 20, 0.34), inset 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.booking-trip-type {
+  background: rgba(16, 14, 36, 0.74);
+}
+
+.booking-trip-type:hover,
+.booking-trip-type.active {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  background: rgba(73, 225, 208, 0.13);
+  box-shadow: 0 8px 22px rgba(73, 225, 208, 0.1);
+}
+
+.input-group input,
+.input-group select,
+.auth-card input {
+  border-color: rgba(73, 225, 208, 0.2);
+  background: rgba(16, 14, 36, 0.82);
+}
+
+.input-group input:focus,
+.input-group select:focus,
+.auth-card input:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgba(73, 225, 208, 0.12);
+}
+
+.cta-section {
+  background:
+    radial-gradient(ellipse at 50% 0, rgba(255, 99, 182, 0.17), transparent 54%),
+    linear-gradient(135deg, #28214f, #171532);
+}
+
+.contact-items a {
+  border-color: rgba(73, 225, 208, 0.22);
+  background: rgba(33, 30, 67, 0.72);
+  box-shadow: 0 14px 32px rgba(5, 4, 20, 0.24);
+}
+
+.footer {
+  background: #0c0a1e;
+  border-top: 1px solid rgba(73, 225, 208, 0.18);
+}
+
+.auth-section {
+  background:
+    radial-gradient(circle at 50% 0, rgba(255, 99, 182, 0.2), transparent 48%),
+    rgba(8, 7, 24, 0.86);
+}
+
+.auth-card {
+  border-color: rgba(73, 225, 208, 0.3);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 100% 0, rgba(124, 92, 255, 0.18), transparent 42%),
+    linear-gradient(145deg, #2b2853, #171532);
+  box-shadow: 0 32px 90px rgba(5, 4, 20, 0.56), inset 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.auth-card h2 {
+  color: var(--yellow);
+}
+
+.auth-card > button:last-child {
+  color: var(--cyan);
+  background: transparent;
+  box-shadow: none;
+}
+
+.floating-contact a {
+  box-shadow: 0 8px 0 rgba(5, 4, 20, 0.34), 0 18px 32px rgba(5, 4, 20, 0.34);
+}
+
+.float-call {
+  background: linear-gradient(145deg, #ffe16b, #ff9a54);
+}
+
+.float-whatsapp {
+  background: linear-gradient(145deg, #48e49a, #16b979);
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .price-hero {
+    padding-top: 96px;
+  }
+}
+
+@media (max-width: 620px) {
+  .price-hero {
+    padding-top: 88px;
+  }
+
+  .quick-book-container,
+  .booking-form,
+  .booking-login-gate {
+    border-radius: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .service-card:hover,
+  .car-card:hover,
+  .price-footer .primary-btn:hover,
+  .nav-book-btn:hover,
+  .primary-btn:hover,
+  .booking-submit:hover,
+  .booking-login-gate button:hover {
+    transform: none;
+  }
 }

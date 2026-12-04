@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { recordAuthActivity } from "./authActivity";
 import "./CustomerDashboard.css";
 
 export default function CustomerDashboard() {
@@ -89,14 +90,19 @@ export default function CustomerDashboard() {
   }
 
   async function handleLogout() {
-    const { error } = await supabase.auth.signOut();
+    setMessage("");
 
-    if (error) {
-      setMessage(error.message);
-      return;
+    try {
+      const { data, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (data.user) await recordAuthActivity(data.user, "logout");
+
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      window.location.reload();
+    } catch (error) {
+      setMessage(`Logout could not be completed: ${error.message}`);
     }
-
-    window.location.reload();
   }
 
   if (loading) return <p>Loading dashboard...</p>;

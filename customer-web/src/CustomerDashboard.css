@@ -2,28 +2,33 @@
   min-height: 100vh;
   display: grid;
   grid-template-columns: 245px minmax(0, 1fr);
-  background: #07111f;
+  background:
+    radial-gradient(ellipse at 90% 10%, rgba(73, 225, 208, 0.13), transparent 32%),
+    radial-gradient(ellipse at 20% 85%, rgba(255, 99, 182, 0.12), transparent 38%),
+    #100e24;
   color: #fff;
-  font-family: Arial, sans-serif;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
 }
 
 .dashboard-sidebar {
   padding: 28px 18px;
-  background: #101d2e;
-  border-right: 1px solid #26364b;
+  background: rgba(23, 21, 50, 0.9);
+  border-right: 1px solid rgba(73, 225, 208, 0.2);
+  box-shadow: 12px 0 36px rgba(5, 4, 20, 0.22);
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
 .dashboard-sidebar h2 {
-  color: #ffc107;
+  color: #ffd447;
   margin: 0;
 }
 
 .sidebar-subtitle {
   margin-top: -10px;
-  color: #aab7c8;
+  color: #c2c3d6;
 }
 
 .dashboard-sidebar button,
@@ -31,11 +36,20 @@
 .booking-form button {
   padding: 13px;
   border: 0;
-  border-radius: 9px;
-  background: #ffc107;
-  color: #07111f;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ffe16b, #ff9a54);
+  color: #17132d;
   font-weight: bold;
   cursor: pointer;
+  box-shadow: 0 7px 0 #b8584e, 0 12px 25px rgba(255, 118, 94, 0.19);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.dashboard-sidebar button:hover,
+.dashboard-card button:hover,
+.booking-form button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 9px 0 #b8584e, 0 16px 30px rgba(255, 118, 94, 0.24);
 }
 
 .dashboard-sidebar button {
@@ -44,8 +58,9 @@
 
 .dashboard-sidebar .logout-button {
   margin-top: auto;
-  background: #26364b;
+  background: #2b2853;
   color: white;
+  box-shadow: 0 7px 0 #171532, 0 12px 25px rgba(5, 4, 20, 0.22);
 }
 
 .dashboard-main {
@@ -62,7 +77,7 @@
 }
 
 .dashboard-header p {
-  color: #aab7c8;
+  color: #c2c3d6;
   margin-bottom: 6px;
 }
 
@@ -74,8 +89,8 @@
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: #ffc107;
-  color: #07111f;
+  background: linear-gradient(145deg, #49e1d0, #7c5cff);
+  color: #100e24;
   display: grid;
   place-items: center;
   font-size: 22px;
@@ -85,14 +100,21 @@
 .dashboard-card {
   max-width: 760px;
   padding: 26px;
-  border: 1px solid #26364b;
-  border-radius: 18px;
-  background: #101d2e;
+  border: 1px solid rgba(73, 225, 208, 0.22);
+  border-radius: 22px;
+  background: linear-gradient(145deg, rgba(43, 40, 83, 0.96), rgba(27, 24, 58, 0.92));
+  box-shadow: 0 20px 50px rgba(5, 4, 20, 0.32), inset 0 1px rgba(255, 255, 255, 0.07);
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.dashboard-card:hover {
+  transform: perspective(1000px) rotateX(1deg) translateY(-3px);
+  box-shadow: 0 28px 60px rgba(5, 4, 20, 0.38), inset 0 1px rgba(255, 255, 255, 0.09);
 }
 
 .dashboard-card h2 {
   margin-top: 0;
-  color: #ffc107;
+  color: #ffd447;
 }
 
 .booking-form {
@@ -105,8 +127,8 @@
   box-sizing: border-box;
   padding: 13px;
   border-radius: 8px;
-  border: 1px solid #40516a;
-  background: #07111f;
+  border: 1px solid rgba(73, 225, 208, 0.22);
+  background: #171532;
   color: white;
 }
 
@@ -117,7 +139,8 @@
 .dashboard-message {
   padding: 12px;
   border-radius: 8px;
-  background: #192a3d;
+  background: rgba(73, 225, 208, 0.12);
+  border: 1px solid rgba(73, 225, 208, 0.25);
   overflow-wrap: anywhere;
 }
 
@@ -129,13 +152,13 @@
 
 .booking-item {
   padding: 16px;
-  border: 1px solid #40516a;
+  border: 1px solid rgba(255, 99, 182, 0.24);
   border-radius: 12px;
   overflow-wrap: anywhere;
 }
 
 .booking-item h3 {
-  color: #ffc107;
+  color: #ffd447;
 }
 
 .profile-row {
@@ -143,12 +166,12 @@
   justify-content: space-between;
   gap: 16px;
   padding: 16px 0;
-  border-bottom: 1px solid #26364b;
+  border-bottom: 1px solid rgba(73, 225, 208, 0.17);
   overflow-wrap: anywhere;
 }
 
 .profile-row span {
-  color: #aab7c8;
+  color: #c2c3d6;
 }
 
 @media (max-width: 700px) {
@@ -158,7 +181,7 @@
 
   .dashboard-sidebar {
     border-right: 0;
-    border-bottom: 1px solid #26364b;
+    border-bottom: 1px solid rgba(73, 225, 208, 0.2);
   }
 
   .dashboard-sidebar .logout-button {
@@ -176,5 +199,21 @@
   .profile-row {
     flex-direction: column;
     gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-card,
+  .dashboard-sidebar button,
+  .dashboard-card button,
+  .booking-form button {
+    transition: none;
+  }
+
+  .dashboard-card:hover,
+  .dashboard-sidebar button:hover,
+  .dashboard-card button:hover,
+  .booking-form button:hover {
+    transform: none;
   }
 }

@@ -1,6 +1,27 @@
-# React + Vite
+# Hosur City Best Taxi
 
 ## Deploying on Hostinger
+
+### First-time setup
+
+From the `customer-web` directory, install dependencies and create your local
+environment file:
+
+```powershell
+npm ci
+Copy-Item .env.example .env.local
+```
+
+Set these values in `.env.local` before building. The Vite public client values
+are compiled into the static website; never put service-role keys or provider
+secrets in this file.
+
+- `VITE_SUPABASE_URL`: the Supabase project URL
+- `VITE_SUPABASE_PUBLISHABLE_KEY`: the Supabase publishable/anon key
+- `VITE_GOOGLE_MAPS_API_KEY`: optional browser key, restricted to your website
+  domains and the Maps JavaScript/Places APIs
+
+### Build and upload
 
 Build the website from the `customer-web` directory:
 
@@ -14,6 +35,11 @@ folder, and the hidden `.htaccess` file. Do not upload the source folder or put
 the `dist` folder itself inside `public_html`; the document root must contain
 `index.html` directly. The `.htaccess` file also routes direct requests such as
 `/driver` back to the single-page app.
+
+Set the Supabase Authentication **Site URL** to your Hostinger domain and add
+the domain to its redirect URL allowlist (also allow `http://localhost:5173`
+while developing). For Google or Facebook login, configure the provider callback
+in both Supabase and that provider's developer console.
 
 ## Customer accounts and activity history
 
@@ -102,17 +128,7 @@ npx supabase functions deploy booking-otp
 If MSG91 is not configured or its API rejects the request, the booking remains
 saved and the website tells the customer that the SMS could not be sent.
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
-Currently, two official plugins are available:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
-## React Compiler
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
