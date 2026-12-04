@@ -1739,7 +1739,24 @@ function App() {
             className="float-whatsapp"
             aria-label="WhatsApp Hosur City Best Taxi"
           >
-            💬
+            <svg
+              className="whatsapp-icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.7-1.2A9 9 0 1 0 12 3Z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M8.5 7.8c-.5-.5-1.1-.4-1.5.1-.5.6-.8 1.3-.7 2 .3 3 4.5 7.2 7.5 7.5.7.1 1.4-.2 2-.7.5-.4.6-1 .1-1.5l-1.3-1.3c-.4-.4-.9-.4-1.4-.1l-.8.5a8.2 8.2 0 0 1-3-3l.5-.8c.3-.5.3-1-.1-1.4z"
+                fill="currentColor"
+              />
+            </svg>
           </a>
         </div>
       </main>

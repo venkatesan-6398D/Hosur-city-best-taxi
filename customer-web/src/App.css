@@ -2800,6 +2800,13 @@ section[id] {
 
 .float-whatsapp {
   background: linear-gradient(145deg, #48e49a, #16b979);
+  color: #fff;
+}
+
+.float-whatsapp .whatsapp-icon {
+  display: block;
+  width: 28px;
+  height: 28px;
 }
 
 button:focus-visible,
