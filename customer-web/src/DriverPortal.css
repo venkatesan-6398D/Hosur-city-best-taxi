@@ -12,6 +12,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
 }
 
 .driver-header {
@@ -23,6 +24,12 @@
   flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 20px;
+}
+
+.driver-section-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
 }
 
 .driver-portal-tabs button[aria-pressed="true"] {
@@ -96,6 +103,11 @@
 
 .driver-card .driver-cancel-button {
   background: #ff637d;
+}
+
+.driver-card .driver-archive-button {
+  background: #9c8cff;
+  color: #07111f;
 }
 
 .driver-message {

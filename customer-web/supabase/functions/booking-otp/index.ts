@@ -7,6 +7,9 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+const bookingSelectFields =
+  "id, customer_id, customer_email, customer_name, customer_phone, pickup_location, pickup_latitude, pickup_longitude, drop_location, drop_latitude, drop_longitude, travel_date, travel_time, trip_type, rental_hours, car, status, created_at, status_updated_at, is_archived, archived_at";
+
 const jsonResponse = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -289,9 +292,11 @@ const requireStaff = async (request: Request) => {
 };
 
 const requireAdmin = async (request: Request) => {
-  if ((await getAuthenticatedRole(request)) !== "admin") {
+  const user = await getAuthenticatedUser(request);
+  if (user.app_metadata?.role !== "admin") {
     throw new Error("Admin access required.");
   }
+  return user;
 };
 
 Deno.serve(async (request) => {
@@ -532,6 +537,7 @@ Deno.serve(async (request) => {
           .from("bookings")
           .select("id, customer_phone, status")
           .eq("id", bookingId)
+          .eq("is_archived", false)
           .maybeSingle();
         if (error) {
           console.error("Booking status lookup failed", error.message);
@@ -549,6 +555,7 @@ Deno.serve(async (request) => {
         .from("bookings")
         .select("id, customer_phone, status")
         .eq("id", bookingId)
+        .eq("is_archived", false)
         .maybeSingle();
       if (bookingError) {
         console.error("Booking status update lookup failed", bookingError.message);
@@ -569,6 +576,7 @@ Deno.serve(async (request) => {
         .from("bookings")
         .update({ status: "Cancelled" })
         .eq("id", bookingId)
+        .eq("is_archived", false)
         .eq("customer_phone", customerPhone)
         .in("status", eligibleStatuses)
         .select("id")
@@ -606,6 +614,7 @@ Deno.serve(async (request) => {
         .from("bookings")
         .update({ status: "Confirmed" })
         .eq("id", bookingId)
+        .eq("is_archived", false)
         .in("status", ["Pending confirmation", "Driver contacted"])
         .select("id")
         .maybeSingle();
@@ -665,6 +674,85 @@ Deno.serve(async (request) => {
       });
     }
 
+    if (payload.action === "list_archived_bookings") {
+      try {
+        await requireAdmin(request);
+      } catch (error) {
+        return jsonResponse({ error: errorMessage(error) }, 403);
+      }
+
+      const { data, error } = await admin
+        .from("bookings")
+        .select(bookingSelectFields)
+        .eq("is_archived", true)
+        .order("created_at", { ascending: false, nullsFirst: false })
+        .order("id", { ascending: false });
+      if (error) {
+        console.error("Archived booking list failed", error.message);
+        return jsonResponse(
+          { error: "Archived bookings could not be loaded." },
+          500,
+        );
+      }
+      return jsonResponse({ bookings: data });
+    }
+
+    if (
+      payload.action === "archive_booking" ||
+      payload.action === "restore_booking"
+    ) {
+      let adminUser: Awaited<ReturnType<typeof requireAdmin>>;
+      try {
+        adminUser = await requireAdmin(request);
+      } catch (error) {
+        return jsonResponse({ error: errorMessage(error) }, 403);
+      }
+
+      const bookingId = payload.bookingId;
+      if (
+        (typeof bookingId !== "number" && typeof bookingId !== "string") ||
+        !/^\d+$/.test(String(bookingId))
+      ) {
+        return jsonResponse({ error: "Valid booking ID required." }, 400);
+      }
+
+      const archiving = payload.action === "archive_booking";
+      const { data: booking, error } = await admin
+        .from("bookings")
+        .update(
+          archiving
+            ? {
+                is_archived: true,
+                archived_at: new Date().toISOString(),
+                archived_by: adminUser.id,
+              }
+            : { is_archived: false },
+        )
+        .eq("id", bookingId)
+        .eq("is_archived", !archiving)
+        .select("id")
+        .maybeSingle();
+      if (error) {
+        console.error(
+          `Booking ${archiving ? "archive" : "restore"} failed`,
+          error.message,
+        );
+        return jsonResponse(
+          {
+            error: `Booking could not be ${archiving ? "archived" : "restored"}.`,
+          },
+          500,
+        );
+      }
+      if (!booking) {
+        return jsonResponse(
+          { error: "Booking is already in a different state or does not exist." },
+          409,
+        );
+      }
+      return jsonResponse(archiving ? { archived: true } : { restored: true });
+    }
+
     if (
       payload.action === "list_bookings" ||
       payload.action === "mark_contacted" ||
@@ -681,9 +769,9 @@ Deno.serve(async (request) => {
     if (payload.action === "list_bookings") {
       const { data, error } = await admin
         .from("bookings")
-        .select(
-          "id, customer_id, customer_email, customer_name, customer_phone, pickup_location, pickup_latitude, pickup_longitude, drop_location, drop_latitude, drop_longitude, travel_date, travel_time, trip_type, rental_hours, car, status",
-        )
+        .select(bookingSelectFields)
+        .eq("is_archived", false)
+        .order("created_at", { ascending: false, nullsFirst: false })
         .order("id", { ascending: false });
       if (error) {
         console.error("Driver booking list failed", error.message);
@@ -705,6 +793,7 @@ Deno.serve(async (request) => {
         .from("bookings")
         .update({ status: "Driver contacted" })
         .eq("id", bookingId)
+        .eq("is_archived", false)
         .eq("status", "Pending confirmation")
         .select("id")
         .maybeSingle();
@@ -734,6 +823,7 @@ Deno.serve(async (request) => {
         .from("bookings")
         .update({ status: "Completed" })
         .eq("id", bookingId)
+        .eq("is_archived", false)
         .in("status", ["Confirmed", "Customer confirmed"])
         .select("id")
         .maybeSingle();
@@ -763,6 +853,7 @@ Deno.serve(async (request) => {
         .from("bookings")
         .update({ status: "Cancelled" })
         .eq("id", bookingId)
+        .eq("is_archived", false)
         .in("status", [
           "Pending confirmation",
           "Driver contacted",

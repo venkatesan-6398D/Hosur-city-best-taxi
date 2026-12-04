@@ -49,12 +49,13 @@ Authentication settings. Existing unconfirmed accounts may need to be confirmed
 manually in the Supabase Users page.
 
 From `customer-web`, authenticate the Supabase CLI and link the existing
-project. The project reference is the first part of its Supabase URL:
+project:
 
 ```powershell
 npx supabase login
-npx supabase link --project-ref <project-ref>
+npx supabase link --project-ref jbkjkfgzrihnlmvrhwbc
 npx supabase db push
+npx supabase functions deploy booking-otp
 ```
 
 Customer, driver, and admin signup, login, and explicit logout events are recorded in
@@ -65,6 +66,13 @@ updated Edge Function is deployed are linked to the signed-in customer. The
 migration also links older bookings only where a phone number uniquely matches
 an account. Passwords are never stored in the activity table. A browser closing
 or an expired session is not an explicit logout event.
+
+The signup event for existing accounts is backfilled when migrations are
+applied. Previous login and logout events cannot be reconstructed; those events
+are recorded from the time the activity migration is installed.
+If the admin page reports that `public.customer_auth_activity` is missing,
+the database migrations have not been applied to this project yet. Run
+`npx supabase db push` from `customer-web`, then deploy `booking-otp`.
 
 ## Admin booking approvals
 
@@ -88,14 +96,17 @@ If a password has been shared in chat or source control, change it before use.
 
 Customers submit booking requests from the main booking form. The request is
 saved with `Pending confirmation`; the admin can review it in `/admin` and
-confirm or cancel it. Drivers can review and contact customers in `/driver`.
+confirm or cancel it. Booking records show their scheduled pickup time, when
+the booking was recorded, and when its status last changed. Admins can download
+all active and archived bookings as CSV, and download all customer activity as
+CSV from the activity tab. Archiving hides a record from active bookings but
+keeps it available in the Archived bookings tab, where it can be restored.
+Archived records are not permanently deleted. Status change timestamps are
+recorded after the booking management migration is applied; older rows without
+a stored booking timestamp show `Not recorded`. Drivers can review and contact
+customers in `/driver`.
 Only an authenticated Supabase user with `app_metadata.role = 'admin'` can
-confirm a booking. After linking the project and applying database migrations,
-deploy the updated Edge Function:
-
-```powershell
-npx supabase functions deploy booking-otp
-```
+confirm, archive, or restore a booking.
 
 ## Booking notifications
 

@@ -7,17 +7,77 @@ function formatActivityTimestamp(value) {
   return value ? new Date(value).toLocaleString() : "Not recorded";
 }
 
+const bookingCsvColumns = [
+  ["Booking ID", "id"],
+  ["Customer", "customer_name"],
+  ["Email", "customer_email"],
+  ["Phone", "customer_phone"],
+  ["Pickup", "pickup_location"],
+  ["Drop", "drop_location"],
+  ["Pickup date", "travel_date"],
+  ["Pickup time", "travel_time"],
+  ["Trip type", "trip_type"],
+  ["Rental hours", "rental_hours"],
+  ["Car", "car"],
+  ["Status", "status"],
+  ["Booked at", "created_at"],
+  ["Status updated at", "status_updated_at"],
+  ["Archived", "is_archived"],
+  ["Archived at", "archived_at"],
+];
+
+const activityCsvColumns = [
+  ["User ID", "user_id"],
+  ["Event", "event_type"],
+  ["Email", "email"],
+  ["Name", "full_name"],
+  ["Phone", "phone"],
+  ["Account created at", "account_created_at"],
+  ["Activity at", "occurred_at"],
+  ["Login count", "login_count"],
+  ["Logout count", "logout_count"],
+  ["Booking count", "booking_count"],
+];
+
+function downloadCsv(filename, columns, rows) {
+  const escapeCell = (value) => {
+    let text = value == null ? "" : String(value);
+    if (/^[\t\r=+\-@]/.test(text)) text = `'${text}`;
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+  const csv = [
+    columns.map(([label]) => label),
+    ...rows.map((row) => columns.map(([, key]) => row[key])),
+  ]
+    .map((row) => row.map(escapeCell).join(","))
+    .join("\r\n");
+  const url = URL.createObjectURL(
+    new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export default function DriverPortal({ admin = false }) {
   const [user, setUser] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [bookings, setBookings] = useState([]);
+  const [archivedBookings, setArchivedBookings] = useState([]);
+  const [archivedLoading, setArchivedLoading] = useState(false);
+  const [archivedLoadError, setArchivedLoadError] = useState("");
   const [activeTab, setActiveTab] = useState("bookings");
   const [customerActivities, setCustomerActivities] = useState([]);
   const [activityOffset, setActivityOffset] = useState(0);
   const [activityHasMore, setActivityHasMore] = useState(false);
   const [activityLoading, setActivityLoading] = useState(false);
+  const [activityLoadError, setActivityLoadError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -50,15 +110,82 @@ export default function DriverPortal({ admin = false }) {
     });
 
     if (error) {
-      setMessage(`Bookings load failed: ${error.message}`);
-      return;
+      const failure = `Bookings load failed: ${error.message}`;
+      setMessage(failure);
+      return failure;
     }
 
-    setBookings(data.bookings || []);
+    if (!Array.isArray(data?.bookings)) {
+      const failure = "Bookings could not be loaded: invalid server response.";
+      setMessage(failure);
+      return failure;
+    }
+
+    setBookings(data.bookings);
+    return "";
+  }
+
+  async function loadArchivedBookings() {
+    setArchivedLoading(true);
+    setArchivedLoadError("");
+    try {
+      const { data, error } = await supabase.functions.invoke("booking-otp", {
+        body: { action: "list_archived_bookings" },
+      });
+
+      if (error) throw error;
+      if (!Array.isArray(data?.bookings)) {
+        throw new Error("Invalid server response.");
+      }
+
+      setArchivedBookings(data.bookings);
+    } catch (error) {
+      const failure = `Archived bookings load failed: ${error.message}`;
+      setArchivedLoadError(failure);
+      setMessage(failure);
+    } finally {
+      setArchivedLoading(false);
+    }
+  }
+
+  async function downloadAllBookings() {
+    setMessage("");
+    setBusy(true);
+    try {
+      const { data: activeData, error: activeError } =
+        await supabase.functions.invoke("booking-otp", {
+          body: { action: "list_bookings" },
+        });
+      if (activeError) throw activeError;
+      if (!Array.isArray(activeData?.bookings)) {
+        throw new Error("Active booking response was invalid.");
+      }
+
+      let allBookings = activeData.bookings;
+      if (admin) {
+        const { data: archivedData, error: archivedError } =
+          await supabase.functions.invoke("booking-otp", {
+            body: { action: "list_archived_bookings" },
+          });
+        if (archivedError) throw archivedError;
+        if (!Array.isArray(archivedData?.bookings)) {
+          throw new Error("Archived booking response was invalid.");
+        }
+        allBookings = [...allBookings, ...archivedData.bookings];
+      }
+
+      downloadCsv("hosur-city-taxi-bookings.csv", bookingCsvColumns, allBookings);
+      setMessage(`Downloaded ${allBookings.length} booking records.`);
+    } catch (error) {
+      setMessage(`Booking export failed: ${error.message}`);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function loadCustomerActivity({ append = false } = {}) {
     setActivityLoading(true);
+    setActivityLoadError("");
     setMessage("");
     try {
       const offset = append ? activityOffset : 0;
@@ -84,9 +211,47 @@ export default function DriverPortal({ admin = false }) {
       setActivityOffset(data.nextOffset || 0);
       setActivityHasMore(data.hasMore === true);
     } catch (error) {
-      setMessage(`Customer activity load failed: ${error.message}`);
+      const failure = `Customer activity load failed: ${error.message}`;
+      setActivityLoadError(failure);
+      setMessage(failure);
     } finally {
       setActivityLoading(false);
+    }
+  }
+
+  async function downloadCustomerActivity() {
+    setMessage("");
+    setBusy(true);
+    try {
+      const activities = [];
+      let offset = 0;
+      while (true) {
+        const { data, error } = await supabase.functions.invoke("booking-otp", {
+          body: { action: "list_customer_activity", offset },
+        });
+        if (error) throw error;
+        if (!Array.isArray(data?.activities)) {
+          throw new Error("Customer activity response was invalid.");
+        }
+
+        activities.push(...data.activities);
+        if (data.hasMore !== true) break;
+        if (!Number.isInteger(data.nextOffset) || data.nextOffset <= offset) {
+          throw new Error("Customer activity pagination did not advance.");
+        }
+        offset = data.nextOffset;
+      }
+
+      downloadCsv(
+        "hosur-city-customer-activity.csv",
+        activityCsvColumns,
+        activities,
+      );
+      setMessage(`Downloaded ${activities.length} customer activity records.`);
+    } catch (error) {
+      setMessage(`Customer activity export failed: ${error.message}`);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -117,8 +282,10 @@ export default function DriverPortal({ admin = false }) {
         activityWarning = `Login succeeded, but activity could not be saved: ${activityError.message}`;
       }
       setUser(data.user);
-      await loadBookings();
-      if (activityWarning) setMessage(activityWarning);
+      const bookingError = await loadBookings();
+      if (activityWarning || bookingError) {
+        setMessage([activityWarning, bookingError].filter(Boolean).join(" "));
+      }
     } catch (error) {
       setMessage(error.message || "Driver login failed.");
     } finally {
@@ -207,6 +374,46 @@ export default function DriverPortal({ admin = false }) {
     }
   }
 
+  async function handleArchiveBooking(bookingId) {
+    const confirmed = window.confirm(
+      `Archive booking #${bookingId}? It will leave the active list and remain available in Archived bookings.`,
+    );
+    if (!confirmed) return;
+
+    setMessage("");
+    setBusy(true);
+    try {
+      const { error } = await supabase.functions.invoke("booking-otp", {
+        body: { action: "archive_booking", bookingId },
+      });
+      if (error) throw error;
+      setMessage(`Booking #${bookingId} moved to Archived bookings.`);
+      await loadBookings();
+    } catch (error) {
+      setMessage(`Booking archive failed: ${error.message}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRestoreBooking(bookingId) {
+    setMessage("");
+    setBusy(true);
+    try {
+      const { error } = await supabase.functions.invoke("booking-otp", {
+        body: { action: "restore_booking", bookingId },
+      });
+      if (error) throw error;
+      setMessage(`Booking #${bookingId} restored to the active list.`);
+      await loadArchivedBookings();
+      await loadBookings();
+    } catch (error) {
+      setMessage(`Booking restore failed: ${error.message}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleLogout() {
     let activityWarning = "";
     try {
@@ -227,8 +434,11 @@ export default function DriverPortal({ admin = false }) {
 
       setUser(null);
       setBookings([]);
+      setArchivedBookings([]);
+      setArchivedLoadError("");
       setCustomerActivities([]);
       setActivityOffset(0);
+      setActivityLoadError("");
       setMessage(activityWarning);
     } catch (error) {
       setMessage(error.message || "Unable to log out.");
@@ -297,6 +507,8 @@ export default function DriverPortal({ admin = false }) {
               setMessage("");
               if (admin && activeTab === "activity") {
                 loadCustomerActivity();
+              } else if (admin && activeTab === "archived") {
+                loadArchivedBookings();
               } else {
                 loadBookings();
               }
@@ -305,6 +517,15 @@ export default function DriverPortal({ admin = false }) {
           >
             Refresh
           </button>
+          {admin && (
+            <button
+              type="button"
+              onClick={downloadAllBookings}
+              disabled={busy}
+            >
+              Download all bookings
+            </button>
+          )}
           <button type="button" onClick={handleLogout}>Logout</button>
         </div>
       </header>
@@ -319,6 +540,16 @@ export default function DriverPortal({ admin = false }) {
           </button>
           <button
             type="button"
+            aria-pressed={activeTab === "archived"}
+            onClick={() => {
+              setActiveTab("archived");
+              loadArchivedBookings();
+            }}
+          >
+            Archived bookings
+          </button>
+          <button
+            type="button"
             aria-pressed={activeTab === "activity"}
             onClick={() => {
               setActiveTab("activity");
@@ -329,15 +560,33 @@ export default function DriverPortal({ admin = false }) {
           </button>
         </nav>
       )}
+      {admin && activeTab === "activity" && (
+        <div className="driver-section-actions">
+          <button
+            type="button"
+            onClick={downloadCustomerActivity}
+            disabled={busy}
+          >
+            Download all customer activity
+          </button>
+        </div>
+      )}
       {message && <p className="driver-message" role="status">{message}</p>}
       {admin && activeTab === "activity" ? (
         activityLoading && customerActivities.length === 0 ? (
           <section className="driver-card">
             <p>Loading customer activity...</p>
           </section>
+        ) : activityLoadError && customerActivities.length === 0 ? (
+          <section className="driver-card">
+            <p>{activityLoadError}</p>
+          </section>
         ) : customerActivities.length === 0 ? (
           <section className="driver-card">
-            <p>No customer activity has been recorded yet.</p>
+            <p>
+              No customer activity has been recorded yet. Apply the latest
+              Supabase migrations if this is unexpected.
+            </p>
           </section>
         ) : (
           <>
@@ -373,13 +622,63 @@ export default function DriverPortal({ admin = false }) {
             )}
           </>
         )
+      ) : admin && activeTab === "archived" ? (
+        archivedLoading ? (
+          <section className="driver-card">
+            <p>Loading archived bookings...</p>
+          </section>
+        ) : archivedLoadError ? (
+          <section className="driver-card">
+            <p>{archivedLoadError}</p>
+          </section>
+        ) : archivedBookings.length === 0 ? (
+          <section className="driver-card">
+            <p>No archived bookings.</p>
+          </section>
+        ) : (
+          <div className="driver-booking-list">
+            {archivedBookings.map((booking) => (
+              <article className="driver-card" key={booking.id}>
+                <h2>Booking #{booking.id}</h2>
+                <p>Customer: {booking.customer_name}</p>
+                <p>Email: {booking.customer_email || "Not linked"}</p>
+                <p>Phone: {booking.customer_phone}</p>
+                <p>Pickup: {booking.pickup_location}</p>
+                <p>Drop: {booking.drop_location}</p>
+                <p>
+                  Pickup date/time: {booking.travel_date} {booking.travel_time}
+                </p>
+                <p>Booked at: {formatActivityTimestamp(booking.created_at)}</p>
+                <p>Status: <strong>{booking.status}</strong></p>
+                <p>
+                  Status last changed:{" "}
+                  {formatActivityTimestamp(booking.status_updated_at)}
+                </p>
+                <p>Archived at: {formatActivityTimestamp(booking.archived_at)}</p>
+                <div className="driver-booking-actions">
+                  <button
+                    type="button"
+                    onClick={() => handleRestoreBooking(booking.id)}
+                    disabled={busy}
+                  >
+                    Restore booking
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )
       ) : bookings.length === 0 ? (
         <section className="driver-card">
-          <p>Bookings edhuvum illa.</p>
+          <p>
+            No bookings yet. Customer booking requests will appear here after
+            they submit the booking form.
+          </p>
         </section>
       ) : (
         <div className="driver-booking-list">
           {bookings.map((booking) => {
+            const isClosed = ["Cancelled", "Completed"].includes(booking.status);
             const origin =
               booking.pickup_latitude != null &&
               booking.pickup_longitude != null
@@ -407,7 +706,14 @@ export default function DriverPortal({ admin = false }) {
                 <p>Phone: {booking.customer_phone}</p>
                 <p>Pickup: {booking.pickup_location}</p>
                 <p>Drop: {booking.drop_location}</p>
-                <p>Date/time: {booking.travel_date} {booking.travel_time}</p>
+                <p>
+                  Pickup date/time: {booking.travel_date} {booking.travel_time}
+                </p>
+                <p>Booked at: {formatActivityTimestamp(booking.created_at)}</p>
+                <p>
+                  Status last changed:{" "}
+                  {formatActivityTimestamp(booking.status_updated_at)}
+                </p>
                 <p>
                   Trip: {booking.trip_type || "Local Taxi"}
                   {booking.rental_hours
@@ -430,59 +736,74 @@ export default function DriverPortal({ admin = false }) {
                     WhatsApp customer
                   </a>
                 </p>
-                {!["Cancelled", "Completed"].includes(booking.status) && (
+                {(!isClosed || admin) && (
                   <div className="driver-booking-actions">
-                    {admin &&
-                      ["Pending confirmation", "Driver contacted"].includes(
-                        booking.status,
-                      ) && (
+                      {!isClosed && (
+                        <>
+                          {admin &&
+                            [
+                              "Pending confirmation",
+                              "Driver contacted",
+                            ].includes(booking.status) && (
+                              <button
+                                type="button"
+                                className="driver-complete-button"
+                                onClick={() => handleConfirmBooking(booking.id)}
+                                disabled={busy}
+                              >
+                                Confirm booking
+                              </button>
+                            )}
+                          {!admin &&
+                            booking.status === "Pending confirmation" && (
+                              <button
+                                type="button"
+                                onClick={() => handleMarkContacted(booking.id)}
+                                disabled={busy}
+                              >
+                                Mark customer contacted
+                              </button>
+                            )}
+                          <a
+                            className="driver-directions"
+                            href={directions.toString()}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Show route to drop in Google Maps
+                          </a>
+                          {["Confirmed", "Customer confirmed"].includes(
+                            booking.status,
+                          ) && (
+                            <button
+                              type="button"
+                              className="driver-complete-button"
+                              onClick={() => handleMarkCompleted(booking.id)}
+                              disabled={busy}
+                            >
+                              Mark trip completed
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="driver-cancel-button"
+                            onClick={() => handleCancelBooking(booking.id)}
+                            disabled={busy}
+                          >
+                            Cancel booking
+                          </button>
+                        </>
+                      )}
+                      {admin && (
                         <button
                           type="button"
-                          className="driver-complete-button"
-                          onClick={() => handleConfirmBooking(booking.id)}
+                          className="driver-archive-button"
+                          onClick={() => handleArchiveBooking(booking.id)}
                           disabled={busy}
                         >
-                          Confirm booking
+                          Archive booking
                         </button>
                       )}
-                    {!admin &&
-                      booking.status === "Pending confirmation" && (
-                        <button
-                          type="button"
-                          onClick={() => handleMarkContacted(booking.id)}
-                          disabled={busy}
-                        >
-                          Mark customer contacted
-                        </button>
-                      )}
-                    <a
-                      className="driver-directions"
-                      href={directions.toString()}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Show route to drop in Google Maps
-                    </a>
-                    {["Confirmed", "Customer confirmed"].includes(
-                      booking.status,
-                    ) && (
-                      <button
-                        type="button"
-                        className="driver-complete-button"
-                        onClick={() => handleMarkCompleted(booking.id)}
-                        disabled={busy}
-                      >
-                        Mark trip completed
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="driver-cancel-button"
-                      onClick={() => handleCancelBooking(booking.id)}
-                      disabled={busy}
-                    >
-                      Cancel booking
-                    </button>
                   </div>
                 )}
               </article>
